@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="rainbow" gradientUnits="userSpaceOnUse" x1="18" y1="70" x2="94" y2="42">
+      <stop offset="0" stop-color="#4285F4"/>
+      <stop offset="0.23" stop-color="#7C5CF5"/>
+      <stop offset="0.46" stop-color="#EA4335"/>
+      <stop offset="0.68" stop-color="#FBBC04"/>
+      <stop offset="0.84" stop-color="#34A853"/>
+      <stop offset="1" stop-color="#1AAE8A"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="108" height="108" fill="#F8FAFF"/>
+  <g transform="translate(54 54) scale(.82) translate(-54 -54)">
+    <path
+      d="M18 72C25 40 33 27 43 34C54 41 43 70 53 74C64 78 60 35 72 35C84 35 74 67 84 70C91 72 91 54 94 46"
+      fill="none"
+      stroke="url(#rainbow)"
+      stroke-width="12.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"/>
+  </g>
+</svg>

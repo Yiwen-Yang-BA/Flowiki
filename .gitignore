@@ -1,0 +1,42 @@
+# Gradle / Android Studio
+.gradle/
+.kotlin/
+local.properties
+**/build/
+captures/
+*.iml
+.idea/
+
+# Local agent and diagnostic state
+.agents/
+.codex/
+artifacts/
+META-INF/
+_labplot_ref/
+app/src/main/java/com/feng/suixinji/ui/JournalReplicaApp_restored.txt
+docs/previews/
+
+# Logs, dumps, and generated packages
+*.log
+*.hprof
+*.apk
+*.aab
+*.apks
+
+# Secrets and signing material
+.env
+.env.*
+!.env.example
+secrets.properties
+keystore.properties
+google-services.json
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Operating-system files
+.DS_Store
+Thumbs.db

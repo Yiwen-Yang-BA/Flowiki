@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420">
+  <style>
+    .board { fill:#E8EAF2 }.label { fill:#333640 }
+    @media (prefers-color-scheme: dark) { .board { fill:#090A0F }.label { fill:#E7E1EE } }
+  </style>
+  <defs>
+    <clipPath id="circle"><circle cx="180" cy="190" r="150"/></clipPath>
+    <clipPath id="rounded"><rect x="450" y="40" width="300" height="300" rx="68"/></clipPath>
+    <clipPath id="square"><rect x="870" y="40" width="300" height="300" rx="28"/></clipPath>
+  </defs>
+  <rect class="board" width="1200" height="420"/>
+  <g clip-path="url(#circle)"><image href="app_icon_material_a.svg" x="30" y="40" width="300" height="300"/></g>
+  <g clip-path="url(#rounded)"><image href="app_icon_material_a.svg" x="450" y="40" width="300" height="300"/></g>
+  <g clip-path="url(#square)"><image href="app_icon_material_a.svg" x="870" y="40" width="300" height="300"/></g>
+  <g class="label" font-family="Arial,sans-serif" font-size="22" font-weight="600" text-anchor="middle">
+    <text x="180" y="382">Circle</text><text x="600" y="382">Rounded rectangle</text><text x="1020" y="382">Compact rounded</text>
+  </g>
+</svg>

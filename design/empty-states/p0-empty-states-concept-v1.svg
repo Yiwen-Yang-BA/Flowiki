@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1160" viewBox="0 0 1600 1160" fill="none">
+  <defs>
+    <filter id="panelShadow" x="-8%" y="-8%" width="116%" height="120%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#27304A" flood-opacity="0.08"/>
+    </filter>
+    <linearGradient id="aiGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4E72F2"/>
+      <stop offset="0.52" stop-color="#7B61E8"/>
+      <stop offset="1" stop-color="#C75ED6"/>
+    </linearGradient>
+    <style>
+      .caption { font-family: "Google Sans Flex", "Noto Sans SC", sans-serif; font-size: 28px; font-weight: 650; fill: #252932; }
+      .subcaption { font-family: "Google Sans Flex", "Noto Sans SC", sans-serif; font-size: 18px; font-weight: 450; fill: #737988; }
+      .round-stroke { stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1160" fill="#F6F7FB"/>
+
+  <!-- P0-01: 首页无笔记 -->
+  <g id="empty-notes" transform="translate(48 48)">
+    <rect width="736" height="516" rx="48" fill="#FFFFFF" filter="url(#panelShadow)"/>
+    <path d="M75 117C75 82 103 54 138 54H250C285 54 313 82 313 117V171H75V117Z" fill="#EEF1F7"/>
+    <path d="M620 111C650 111 674 135 674 165V211H566V165C566 135 590 111 620 111Z" fill="#F1EAF6"/>
+
+    <!-- open notebook -->
+    <path d="M246 218C302 196 356 199 386 222V386C348 367 300 365 246 384V218Z" fill="#E8EEF7"/>
+    <path d="M386 222C421 199 482 197 537 219V384C482 365 431 367 386 386V222Z" fill="#E3E8F1"/>
+    <path d="M386 224V384" stroke="#C0CAD9" stroke-width="5" class="round-stroke"/>
+    <path d="M272 253H357M272 280H357M272 307H357M272 334H357" stroke="#B7C4D7" stroke-width="4" class="round-stroke" opacity="0.82"/>
+    <path d="M411 249H511M411 276H511M411 303H511M411 330H511M436 235V359M461 235V359M486 235V359" stroke="#B9C4D4" stroke-width="3" opacity="0.72"/>
+
+    <!-- seated character -->
+    <ellipse cx="196" cy="374" rx="91" ry="18" fill="#E8ECF3"/>
+    <path d="M159 198C159 168 181 146 211 146C239 146 260 166 260 195V226H159V198Z" fill="#20232B"/>
+    <circle cx="213" cy="194" r="41" fill="#C97B66"/>
+    <path d="M170 188C177 151 203 139 230 149C248 155 261 170 262 191C245 188 229 180 216 166C205 183 190 192 170 195V188Z" fill="#20232B"/>
+    <path d="M166 230C184 216 227 216 247 231L270 309H144L166 230Z" fill="#F05F32"/>
+    <path d="M150 299C182 286 225 288 264 304L251 362H142L150 299Z" fill="#29489E"/>
+    <path d="M154 339L113 389H183L201 344L154 339Z" fill="#29489E"/>
+    <path d="M226 344L255 393H321L268 315L226 344Z" fill="#5F48A5"/>
+    <path d="M109 388H188" stroke="#20232B" stroke-width="15" class="round-stroke"/>
+    <path d="M254 392H324" stroke="#20232B" stroke-width="15" class="round-stroke"/>
+    <path d="M238 241C259 258 272 275 286 292" stroke="#C97B66" stroke-width="18" class="round-stroke"/>
+    <path d="M178 242C165 264 159 283 161 300" stroke="#C97B66" stroke-width="18" class="round-stroke"/>
+    <circle cx="287" cy="293" r="10" fill="#C97B66"/>
+    <path d="M287 293L318 275" stroke="#222934" stroke-width="7" class="round-stroke"/>
+
+    <!-- first ink stroke -->
+    <path d="M316 276C337 257 353 264 356 282C360 303 338 312 349 326C365 345 401 308 421 322C440 335 426 356 447 358C474 361 487 330 507 337" stroke="#29489E" stroke-width="9" class="round-stroke"/>
+    <path d="M527 318L535 333L552 335L539 347L542 364L527 356L512 364L515 347L502 335L519 333L527 318Z" fill="#F3B91F"/>
+
+    <text x="44" y="465" class="caption">首页 · 无笔记</text>
+    <text x="44" y="493" class="subcaption">人物、纸张与第一条墨迹</text>
+  </g>
+
+  <!-- P0-02: Studio 无资料 -->
+  <g id="empty-studio" transform="translate(816 48)">
+    <rect width="736" height="516" rx="48" fill="#FFFFFF" filter="url(#panelShadow)"/>
+    <path d="M280 86C280 63 299 44 322 44H448C471 44 490 63 490 86V129H280V86Z" fill="#EEF1F7"/>
+
+    <!-- knowledge portal -->
+    <path d="M288 182C288 132 329 92 379 92C429 92 470 132 470 182V315H288V182Z" fill="#E2E8F3"/>
+    <path d="M327 184C327 155 350 132 379 132C408 132 431 155 431 184V279H327V184Z" fill="#FFFFFF"/>
+    <rect x="267" y="278" width="224" height="94" rx="30" fill="#29489E"/>
+    <circle cx="379" cy="318" r="17" fill="#F3B91F"/>
+    <circle cx="343" cy="337" r="11" fill="#62B36B"/>
+    <circle cx="415" cy="337" r="11" fill="#B65CC4"/>
+    <path d="M356 326L369 320M389 320L404 329M352 338H404" stroke="#FFFFFF" stroke-width="4" class="round-stroke" opacity="0.82"/>
+
+    <!-- left character -->
+    <circle cx="133" cy="205" r="37" fill="#8C4D43"/>
+    <path d="M95 204C98 169 119 154 146 160C165 164 178 180 177 202C161 199 148 190 139 177C128 191 113 203 95 209V204Z" fill="#1E222A"/>
+    <path d="M104 241C124 228 155 230 172 244L190 335H89L104 241Z" fill="#6D42A0"/>
+    <path d="M105 329L85 397H126L143 334L105 329Z" fill="#20232B"/>
+    <path d="M158 333L168 397H211L190 330L158 333Z" fill="#20232B"/>
+    <path d="M169 256C197 257 214 243 235 229" stroke="#8C4D43" stroke-width="17" class="round-stroke"/>
+    <rect x="213" y="188" width="71" height="88" rx="17" transform="rotate(-11 213 188)" fill="#F5F7FB" stroke="#C5CEDC" stroke-width="4"/>
+    <path d="M228 214H263M228 231H258M228 248H251" stroke="#29489E" stroke-width="5" class="round-stroke"/>
+
+    <!-- right character -->
+    <circle cx="606" cy="205" r="37" fill="#E1A58B"/>
+    <path d="M569 201C571 169 592 153 617 158C638 162 650 179 650 202C632 200 617 190 608 175C599 188 585 199 569 207V201Z" fill="#F2B51D"/>
+    <path d="M566 241C585 227 620 228 642 243L656 335H550L566 241Z" fill="#2FAF62"/>
+    <path d="M565 329L537 398H581L606 335L565 329Z" fill="#B7BFCE"/>
+    <path d="M620 334L638 398H680L655 330L620 334Z" fill="#B7BFCE"/>
+    <path d="M568 259C546 252 526 235 503 224" stroke="#E1A58B" stroke-width="17" class="round-stroke"/>
+    <rect x="475" y="186" width="70" height="70" rx="18" transform="rotate(9 475 186)" fill="#F5F7FB" stroke="#C5CEDC" stroke-width="4"/>
+    <circle cx="501" cy="208" r="9" fill="#F05F32"/>
+    <path d="M487 238L504 219L532 244" stroke="#2FAF62" stroke-width="6" class="round-stroke"/>
+    <rect x="501" y="273" width="78" height="56" rx="17" transform="rotate(-7 501 273)" fill="#F3EAF6"/>
+    <path d="M516 304C523 291 529 314 536 298C544 280 551 314 562 293" stroke="#6D42A0" stroke-width="5" class="round-stroke"/>
+
+    <!-- converging motion -->
+    <path d="M276 228C298 220 310 209 324 196" stroke="#BCC7D7" stroke-width="5" stroke-dasharray="8 11" class="round-stroke"/>
+    <path d="M491 218C470 210 455 199 438 188" stroke="#BCC7D7" stroke-width="5" stroke-dasharray="8 11" class="round-stroke"/>
+
+    <text x="44" y="465" class="caption">Studio · 无资料</text>
+    <text x="44" y="493" class="subcaption">文档、图片与音频汇入知识节点</text>
+  </g>
+
+  <!-- P0-03: 首次 AI 对话 -->
+  <g id="empty-ai-chat" transform="translate(48 596)">
+    <rect width="736" height="516" rx="48" fill="#FFFFFF" filter="url(#panelShadow)"/>
+    <path d="M420 70C467 50 528 63 551 105C573 145 554 196 509 216C469 234 422 215 399 179C376 143 383 87 420 70Z" fill="#F0EAF7"/>
+
+    <!-- character -->
+    <ellipse cx="193" cy="388" rx="103" ry="17" fill="#E8ECF3"/>
+    <circle cx="180" cy="187" r="41" fill="#D58A71"/>
+    <path d="M140 183C143 148 164 132 191 137C211 141 225 158 225 181C207 178 191 168 182 153C170 169 157 180 140 189V183Z" fill="#20232B"/>
+    <path d="M139 228C160 213 199 214 219 231L242 319H120L139 228Z" fill="#F05F32"/>
+    <path d="M131 310C164 298 203 300 236 314L223 371H127L131 310Z" fill="#29489E"/>
+    <path d="M135 351L98 390H164L181 354L135 351Z" fill="#29489E"/>
+    <path d="M204 354L229 391H294L239 327L204 354Z" fill="#5F48A5"/>
+    <path d="M94 390H166M227 391H296" stroke="#20232B" stroke-width="14" class="round-stroke"/>
+    <path d="M216 244C242 252 258 264 278 281" stroke="#D58A71" stroke-width="17" class="round-stroke"/>
+
+    <!-- grounded note cards -->
+    <rect x="281" y="186" width="126" height="148" rx="28" transform="rotate(-6 281 186)" fill="#E8EEF7"/>
+    <path d="M308 224H377M306 250H371M303 276H360" stroke="#8797B3" stroke-width="6" class="round-stroke"/>
+    <path d="M303 311C324 291 350 294 371 308" stroke="#29489E" stroke-width="7" class="round-stroke"/>
+    <rect x="380" y="176" width="132" height="156" rx="28" transform="rotate(7 380 176)" fill="#F1EAF6"/>
+    <path d="M409 218H480M412 245H487M416 272H469" stroke="#9B82AD" stroke-width="6" class="round-stroke"/>
+    <path d="M420 307C440 289 466 294 488 308" stroke="#6D42A0" stroke-width="7" class="round-stroke"/>
+
+    <!-- conversation bubbles -->
+    <path d="M514 141H634C653 141 668 156 668 175V214C668 233 653 248 634 248H591L568 273V248H514C495 248 480 233 480 214V175C480 156 495 141 514 141Z" fill="#E6EBF3"/>
+    <path d="M521 175H625M521 200H601" stroke="#9AA7BB" stroke-width="6" class="round-stroke"/>
+    <path d="M494 276H613C630 276 644 290 644 307V334C644 351 630 365 613 365H565L544 387V365H494C477 365 463 351 463 334V307C463 290 477 276 494 276Z" fill="#E9E5F3"/>
+    <path d="M500 307H603M500 332H580" stroke="#937FAC" stroke-width="6" class="round-stroke"/>
+
+    <!-- small AI accent -->
+    <circle cx="455" cy="130" r="36" fill="url(#aiGlow)" opacity="0.16"/>
+    <path d="M455 103L464 120L483 124L468 138L472 157L455 148L438 157L442 138L427 124L446 120L455 103Z" fill="url(#aiGlow)"/>
+    <path d="M413 151C398 159 389 168 381 180" stroke="#8F79D8" stroke-width="5" stroke-dasharray="8 10" class="round-stroke"/>
+
+    <text x="44" y="465" class="caption">AI · 首次对话</text>
+    <text x="44" y="493" class="subcaption">从笔记内容连接到可追问的回答</text>
+  </g>
+
+  <!-- P0-04: 搜索无结果 -->
+  <g id="empty-search" transform="translate(816 596)">
+    <rect width="736" height="516" rx="48" fill="#FFFFFF" filter="url(#panelShadow)"/>
+    <path d="M504 78C534 54 581 55 609 82C636 108 636 151 610 178C583 206 537 206 509 183C480 159 477 101 504 78Z" fill="#EEF1F7"/>
+
+    <!-- note cards -->
+    <rect x="302" y="151" width="136" height="164" rx="29" transform="rotate(-8 302 151)" fill="#E9EEF6"/>
+    <path d="M328 193H399M325 220H403M322 247H386" stroke="#A2AEC0" stroke-width="6" class="round-stroke"/>
+    <rect x="399" y="168" width="137" height="164" rx="29" transform="rotate(7 399 168)" fill="#F1EAF6"/>
+    <path d="M428 210H498M431 237H505M434 264H489" stroke="#A993B5" stroke-width="6" class="round-stroke"/>
+
+    <!-- searching character -->
+    <circle cx="172" cy="189" r="40" fill="#74443C"/>
+    <path d="M134 185C137 151 159 136 185 141C206 145 219 162 219 184C201 182 187 172 177 158C166 173 152 184 134 191V185Z" fill="#20232B"/>
+    <path d="M136 229C155 215 192 215 213 230L236 326H119L136 229Z" fill="#2FAF62"/>
+    <path d="M127 318L105 394H150L170 324L127 318Z" fill="#29489E"/>
+    <path d="M195 323L214 394H258L236 319L195 323Z" fill="#29489E"/>
+    <path d="M101 394H153M212 394H262" stroke="#20232B" stroke-width="14" class="round-stroke"/>
+    <path d="M209 246C236 250 255 252 279 251" stroke="#74443C" stroke-width="17" class="round-stroke"/>
+
+    <!-- magnifier -->
+    <circle cx="309" cy="233" r="70" fill="#FFFFFF" fill-opacity="0.72" stroke="#29489E" stroke-width="14"/>
+    <path d="M259 283L226 317" stroke="#29489E" stroke-width="18" class="round-stroke"/>
+    <path d="M273 220C290 198 322 194 344 211" stroke="#8EA0BC" stroke-width="6" class="round-stroke"/>
+
+    <!-- no-match trail -->
+    <path d="M465 316C495 337 516 345 548 336C573 329 587 306 608 302" stroke="#AEB9C9" stroke-width="6" stroke-dasharray="8 13" class="round-stroke"/>
+    <circle cx="628" cy="297" r="14" fill="#F05F32"/>
+    <path d="M616 343L641 368M641 343L616 368" stroke="#C1CAD7" stroke-width="8" class="round-stroke"/>
+
+    <text x="44" y="465" class="caption">搜索 · 无结果</text>
+    <text x="44" y="493" class="subcaption">放大镜、笔记卡与未命中的墨点</text>
+  </g>
+</svg>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Keep the complete mark inside Android adaptive-icon's 66dp safe circle. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.76"
+        android:scaleY="0.76">
+
+    <!-- MaterialShapes.SoftBurst: left/lower layer from concept A. -->
+    <path android:pathData="M23.987,52.316 C24.297,51.729 24.406,51.036 24.255,50.347 C23.896,48.713 23.538,47.081 23.180,45.447 C22.720,43.352 24.625,41.505 26.706,42.029 C28.336,42.440 29.966,42.851 31.597,43.262 C32.965,43.607 34.383,42.912 34.948,41.620 C35.617,40.087 36.287,38.556 36.957,37.024 C37.817,35.059 40.444,34.684 41.819,36.331 C42.897,37.621 43.974,38.912 45.051,40.203 C45.956,41.287 47.511,41.558 48.728,40.844 C50.170,39.999 51.613,39.153 53.055,38.308 C54.906,37.223 57.252,38.464 57.396,40.604 C57.509,42.282 57.622,43.960 57.735,45.637 C57.830,47.045 58.928,48.178 60.332,48.316 C61.996,48.480 63.660,48.644 65.324,48.808 C67.459,49.018 68.627,51.401 67.486,53.217 C66.591,54.641 65.696,56.065 64.801,57.488 C64.051,58.683 64.273,60.246 65.329,61.183 C66.578,62.293 67.828,63.403 69.078,64.514 C70.682,65.939 70.226,68.554 68.235,69.352 C66.674,69.978 65.114,70.604 63.553,71.230 C62.243,71.755 61.505,73.150 61.807,74.528 C62.166,76.162 62.524,77.794 62.883,79.428 C63.343,81.523 61.437,83.370 59.357,82.846 C57.726,82.435 56.096,82.024 54.466,81.613 C53.097,81.268 51.680,81.963 51.115,83.255 C50.445,84.788 49.775,86.319 49.105,87.851 C48.246,89.816 45.618,90.191 44.243,88.544 C43.166,87.254 42.088,85.963 41.011,84.672 C40.106,83.588 38.552,83.317 37.334,84.031 C35.892,84.876 34.450,85.722 33.008,86.567 C31.157,87.652 28.811,86.411 28.666,84.271 C28.554,82.593 28.441,80.915 28.328,79.238 C28.233,77.830 27.134,76.697 25.730,76.559 C24.066,76.395 22.402,76.231 20.738,76.067 C18.603,75.857 17.435,73.474 18.577,71.658 C19.471,70.234 20.366,68.810 21.261,67.387 C22.012,66.192 21.789,64.629 20.734,63.692 C19.484,62.582 18.234,61.472 16.984,60.361 C15.381,58.936 15.836,56.321 17.828,55.523 C19.388,54.897 20.949,54.271 22.509,53.645 C23.164,53.383 23.676,52.902 23.987,52.316 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="20"
+                android:startY="86"
+                android:endX="61"
+                android:endY="39">
+                <item android:offset="0" android:color="#FF34A853" />
+                <item android:offset="0.48" android:color="#FFB7CC22" />
+                <item android:offset="0.72" android:color="#FFFBBC04" />
+                <item android:offset="1" android:color="#FFFF7A22" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- MaterialShapes.Ghostish: right/upper layer from concept A. -->
+    <path android:pathData="M71.184,15.302 C85.455,16.551 95.902,30.387 94.518,46.208 C94.021,51.885 93.524,57.563 93.028,63.241 C92.256,72.068 83.227,76.915 76.624,72.047 C75.500,71.218 74.376,70.389 73.252,69.561 C71.459,68.239 69.385,67.447 67.223,67.258 C66.836,67.224 66.449,67.190 66.062,67.156 C63.900,66.967 61.721,67.387 59.725,68.377 C58.474,68.998 57.223,69.619 55.972,70.240 C48.624,73.887 40.575,67.546 41.347,58.719 C41.844,53.042 42.340,47.364 42.837,41.686 C44.221,25.866 56.912,14.054 71.184,15.302 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="43"
+                android:startY="71"
+                android:endX="94"
+                android:endY="16">
+                <item android:offset="0" android:color="#FF8057E8" />
+                <item android:offset="0.52" android:color="#FF536DF2" />
+                <item android:offset="1" android:color="#FF3F8AF7" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- A freehand signature plus underline: separated curves, never a cursor/arrow. -->
+    <path
+        android:pathData="M38.5,60.5 C42.2,53.4 46.0,49.5 49.0,51.0 C51.2,52.1 50.6,57.1 52.8,57.5 C55.4,58.0 57.0,50.7 60.2,50.9 C64.0,51.1 64.2,56.2 68.0,56.6 C72.4,57.0 75.4,53.5 78.4,51.0"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M47.0,63.5 C55.5,61.2 65.8,63.4 75.8,60.5"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    </group>
+</vector>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="canvas-mark">
+      <path d="M164 72H312C344 72 366 80 386 101C406 122 414 145 414 178V344C414 404 378 440 318 440H174C114 440 78 404 78 344V168C78 108 105 72 164 72Z"/>
+    </clipPath>
+
+    <radialGradient id="warm" cx="0" cy="1" r="1.05">
+      <stop offset="0" stop-color="#FFD600"/>
+      <stop offset="0.36" stop-color="#FF7A2F" stop-opacity="0.96"/>
+      <stop offset="0.76" stop-color="#FF4D67" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FF4D67" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="green" cx="1" cy="1" r="0.92">
+      <stop offset="0" stop-color="#11C76F"/>
+      <stop offset="0.5" stop-color="#11C76F" stop-opacity="0.82"/>
+      <stop offset="1" stop-color="#11C76F" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="red" cx="0.08" cy="0.03" r="0.88">
+      <stop offset="0" stop-color="#FF4B55"/>
+      <stop offset="0.46" stop-color="#F85D70" stop-opacity="0.78"/>
+      <stop offset="1" stop-color="#F85D70" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="violet" cx="0.57" cy="0.35" r="0.68">
+      <stop offset="0" stop-color="#936EF5" stop-opacity="0.9"/>
+      <stop offset="0.58" stop-color="#936EF5" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#936EF5" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="paper-highlight" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="0.48" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="#FBFBFF"/>
+
+  <g clip-path="url(#canvas-mark)">
+    <rect x="64" y="60" width="366" height="396" fill="#3D82F6"/>
+    <rect x="64" y="60" width="366" height="396" fill="url(#red)"/>
+    <rect x="64" y="60" width="366" height="396" fill="url(#warm)"/>
+    <rect x="64" y="60" width="366" height="396" fill="url(#green)"/>
+    <rect x="64" y="60" width="366" height="396" fill="url(#violet)"/>
+    <rect x="64" y="60" width="366" height="396" fill="url(#paper-highlight)"/>
+  </g>
+
+  <path
+    d="M139 315C155 248 181 211 214 211C246 211 250 292 277 292C305 292 308 211 341 211C367 211 376 250 381 278"
+    fill="none"
+    stroke="#FBFBFF"
+    stroke-width="39"
+    stroke-linecap="round"
+    stroke-linejoin="round"/>
+</svg>
