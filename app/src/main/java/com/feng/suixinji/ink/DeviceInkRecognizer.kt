@@ -11,10 +11,15 @@ import com.google.mlkit.vision.digitalink.recognition.RecognitionContext
 import com.google.mlkit.vision.digitalink.recognition.WritingArea
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.CancellationException
+import android.util.Log
 
 data class InkSample(val x: Float, val y: Float, val timestampMillis: Long)
 
 object DeviceInkRecognizer {
+
+    private const val TAG = "InkRecognition"
+
     suspend fun recognize(
         strokes: List<List<InkSample>>,
         writingAreaWidth: Float? = null,
@@ -23,97 +28,328 @@ object DeviceInkRecognizer {
         languageTag: String = "zh-Hani-CN",
         enableSymbolGeometry: Boolean = false
     ): Result<String> = runCatching {
-        val identifier = DigitalInkRecognitionModelIdentifier.fromLanguageTag(languageTag)
-            ?: error("设备不支持 $languageTag 手写识别模型")
-        val model = DigitalInkRecognitionModel.builder(identifier).build()
 
-        suspendCancellableCoroutine { continuation ->
-            RemoteModelManager.getInstance()
-                .download(model, DownloadConditions.Builder().build())
-                .addOnSuccessListener { continuation.resume(Unit) }
-                .addOnFailureListener { continuation.resume(Unit) }
+        Log.d(
+            TAG,
+            "recognize() called: language=$languageTag, " +
+                    "strokeCount=${strokes.size}, " +
+                    "pointCount=${strokes.sumOf { it.size }}"
+        )
+
+        val identifier =
+            DigitalInkRecognitionModelIdentifier.fromLanguageTag(languageTag)
+                ?: error("设备不支持 $languageTag 手写识别模型")
+
+        val model = DigitalInkRecognitionModel
+            .builder(identifier)
+            .build()
+
+        val modelManager = RemoteModelManager.getInstance()
+
+        val alreadyDownloaded =
+            suspendCancellableCoroutine<Boolean> { continuation ->
+                modelManager
+                    .isModelDownloaded(model)
+                    .addOnSuccessListener { downloaded ->
+                        Log.d(
+                            TAG,
+                            "Model downloaded status: $downloaded"
+                        )
+
+                        if (continuation.isActive) {
+                            continuation.resume(downloaded)
+                        }
+                    }
+                    .addOnFailureListener { error ->
+                        Log.e(
+                            TAG,
+                            "Failed to check model status",
+                            error
+                        )
+
+                        if (continuation.isActive) {
+                            continuation.resumeWith(
+                                Result.failure(error)
+                            )
+                        }
+                    }
+            }
+
+        if (!alreadyDownloaded) {
+            Log.d(
+                TAG,
+                "Starting model download: $languageTag"
+            )
+
+            suspendCancellableCoroutine<Unit> { continuation ->
+                modelManager
+                    .download(
+                        model,
+                        DownloadConditions.Builder().build()
+                    )
+                    .addOnSuccessListener {
+                        Log.d(
+                            TAG,
+                            "Model download succeeded: $languageTag"
+                        )
+
+                        if (continuation.isActive) {
+                            continuation.resume(Unit)
+                        }
+                    }
+                    .addOnFailureListener { error ->
+                        Log.e(
+                            TAG,
+                            "Model download failed: $languageTag",
+                            error
+                        )
+
+                        if (continuation.isActive) {
+                            continuation.resumeWith(
+                                Result.failure(error)
+                            )
+                        }
+                    }
+            }
         }
 
         val inkBuilder = Ink.builder()
+
         strokes.forEach { samples ->
             val strokeBuilder = Ink.Stroke.builder()
+
             samples.forEach { sample ->
-                strokeBuilder.addPoint(Ink.Point.create(sample.x, sample.y, sample.timestampMillis))
+                strokeBuilder.addPoint(
+                    Ink.Point.create(
+                        sample.x,
+                        sample.y,
+                        sample.timestampMillis
+                    )
+                )
             }
+
             inkBuilder.addStroke(strokeBuilder.build())
         }
 
         val recognizer = DigitalInkRecognition.getClient(
-            DigitalInkRecognizerOptions.builder(model).build()
+            DigitalInkRecognizerOptions
+                .builder(model)
+                .build()
         )
+
         try {
-            suspendCancellableCoroutine { continuation ->
-                val ink = inkBuilder.build()
-                val recognitionTask = if (
-                    writingAreaWidth != null && writingAreaWidth > 0f &&
-                    writingAreaHeight != null && writingAreaHeight > 0f
-                ) {
-                    val context = RecognitionContext.builder()
-                        .setPreContext(preContext.takeLast(20))
-                        .setWritingArea(WritingArea(writingAreaWidth, writingAreaHeight))
-                        .build()
-                    recognizer.recognize(ink, context)
-                } else {
-                    recognizer.recognize(ink)
+            Log.d(TAG, "Starting handwriting recognition")
+
+            val recognizedText =
+                suspendCancellableCoroutine<String> { continuation ->
+
+                    val ink = inkBuilder.build()
+
+                    val recognitionTask =
+                        if (
+                            writingAreaWidth != null &&
+                            writingAreaWidth > 0f &&
+                            writingAreaHeight != null &&
+                            writingAreaHeight > 0f
+                        ) {
+                            val context = RecognitionContext
+                                .builder()
+                                .setPreContext(preContext.takeLast(20))
+                                .setWritingArea(
+                                    WritingArea(
+                                        writingAreaWidth,
+                                        writingAreaHeight
+                                    )
+                                )
+                                .build()
+
+                            recognizer.recognize(ink, context)
+                        } else {
+                            recognizer.recognize(ink)
+                        }
+
+                    recognitionTask
+                        .addOnSuccessListener { result ->
+                            val candidates =
+                                result.candidates
+                                    .take(5)
+                                    .map { it.text }
+
+                            Log.d(
+                                TAG,
+                                "Recognition candidates: $candidates"
+                            )
+
+                            val firstRaw =
+                                candidates.firstOrNull().orEmpty()
+
+// 普通文字识别优先选择包含汉字、字母或数字的候选，
+// 避免 "/", "|", "\" 等纯符号被选为最终结果。
+                            val firstMeaningful =
+                                candidates.firstOrNull { candidate ->
+                                    candidate.any { character ->
+                                        character.isLetterOrDigit()
+                                    }
+                                } ?: firstRaw
+
+                            val meaningfulCore =
+                                firstMeaningful.filterNot(::isPunctuation)
+
+                            val slashLikeStroke =
+                                if (enableSymbolGeometry) {
+                                    writingAreaHeight?.let { areaHeight ->
+                                        strokes.any(::isSlashLikeStroke) &&
+                                                strokes
+                                                    .maxOfOrNull { samples ->
+                                                        if (samples.isEmpty()) {
+                                                            0f
+                                                        } else {
+                                                            samples.maxOf { it.y } -
+                                                                    samples.minOf { it.y }
+                                                        }
+                                                    }
+                                                    ?.let {
+                                                        it / areaHeight >= .12f
+                                                    } == true
+                                    } == true
+                                } else {
+                                    false
+                                }
+
+                            val punctuationAware =
+                                if (
+                                    enableSymbolGeometry &&
+                                    meaningfulCore.isNotBlank()
+                                ) {
+                                    candidates
+                                        .filter { candidate ->
+                                            candidate.filterNot(::isPunctuation) ==
+                                                    meaningfulCore
+                                        }
+                                        .filter { candidate ->
+                                            punctuationCount(candidate) <=
+                                                    punctuationCount(firstMeaningful) + 3
+                                        }
+                                        .maxByOrNull { candidate ->
+                                            punctuationCount(candidate) * 2 +
+                                                    if (
+                                                        slashLikeStroke &&
+                                                        candidate.any {
+                                                            it in "/\\／＼"
+                                                        }
+                                                    ) {
+                                                        3
+                                                    } else {
+                                                        0
+                                                    }
+                                        }
+                                } else {
+                                    null
+                                }
+
+                            val inferredSlashes =
+                                writingAreaHeight
+                                    ?.takeIf {
+                                        enableSymbolGeometry
+                                    }
+                                    ?.let {
+                                        detectStandaloneSlashes(
+                                            strokes,
+                                            it
+                                        )
+                                    }
+                                    .orEmpty()
+
+                            val recognized =
+                                when {
+                                    !enableSymbolGeometry ->
+                                        firstMeaningful
+
+                                    punctuationAware != null ->
+                                        punctuationAware
+
+                                    firstMeaningful.isNotBlank() ->
+                                        firstMeaningful
+
+                                    else ->
+                                        firstRaw
+                                }
+
+                            val finalText =
+                                buildString {
+                                    append(recognized)
+
+                                    if (
+                                        enableSymbolGeometry &&
+                                        writingAreaHeight != null &&
+                                        detectStandaloneComma(
+                                            strokes,
+                                            writingAreaHeight
+                                        ) &&
+                                        recognized.none {
+                                            it in "，,、､،"
+                                        }
+                                    ) {
+                                        append('，')
+                                    }
+
+                                    if (
+                                        enableSymbolGeometry &&
+                                        writingAreaHeight != null &&
+                                        detectSemicolon(
+                                            strokes,
+                                            writingAreaHeight
+                                        ) &&
+                                        recognized.none {
+                                            it in "；;"
+                                        }
+                                    ) {
+                                        append('；')
+                                    }
+
+                                    inferredSlashes.forEach { slash ->
+                                        if (slash !in recognized) {
+                                            append(slash)
+                                        }
+                                    }
+                                }
+
+                            Log.d(
+                                TAG,
+                                "Final recognized text: [$finalText]"
+                            )
+
+                            if (continuation.isActive) {
+                                continuation.resume(finalText)
+                            }
+                        }
+                        .addOnFailureListener { error ->
+                            Log.e(
+                                TAG,
+                                "Handwriting recognition failed",
+                                error
+                            )
+
+                            if (continuation.isActive) {
+                                continuation.resumeWith(
+                                    Result.failure(error)
+                                )
+                            }
+                        }
                 }
-                recognitionTask
-                    .addOnSuccessListener { result ->
-                        val candidates = result.candidates.take(5).map { it.text }
-                        val first = candidates.firstOrNull().orEmpty()
-                        val firstCore = first.filterNot(::isPunctuation)
-                        val slashLikeStroke = if (enableSymbolGeometry) writingAreaHeight?.let { areaHeight ->
-                            strokes.any(::isSlashLikeStroke) &&
-                                strokes.maxOfOrNull { samples ->
-                                    if (samples.isEmpty()) 0f
-                                    else samples.maxOf { it.y } - samples.minOf { it.y }
-                                }?.let { it / areaHeight >= .12f } == true
-                        } == true else false
-                        val punctuationAware = candidates
-                            .filter { candidate -> candidate.filterNot(::isPunctuation) == firstCore }
-                            .filter { candidate -> punctuationCount(candidate) <= punctuationCount(first) + 3 }
-                            .maxByOrNull { candidate ->
-                                punctuationCount(candidate) * 2 +
-                                    if (slashLikeStroke && candidate.any { it in "/\\／＼" }) 3 else 0
-                            }
-                        val inferredSlashes = writingAreaHeight
-                            ?.takeIf { enableSymbolGeometry }
-                            ?.let { detectStandaloneSlashes(strokes, it) }
-                            .orEmpty()
-                        val recognized = punctuationAware ?: first
-                        continuation.resume(
-                            buildString {
-                                append(recognized)
-                                if (
-                                    enableSymbolGeometry && writingAreaHeight != null &&
-                                    detectStandaloneComma(strokes, writingAreaHeight) &&
-                                    recognized.none { it in "，,、､،" }
-                                ) {
-                                    append('，')
-                                }
-                                if (
-                                    enableSymbolGeometry && writingAreaHeight != null &&
-                                    detectSemicolon(strokes, writingAreaHeight) &&
-                                    recognized.none { it in "；;" }
-                                ) {
-                                    append('；')
-                                }
-                                inferredSlashes.forEach { slash ->
-                                    if (slash !in recognized) append(slash)
-                                }
-                            }
-                        )
-                    }
-                    .addOnFailureListener { continuation.resume("") }
-            }.ifBlank { error("未识别到文字") }
+
+            recognizedText.ifBlank {
+                error("未识别到文字")
+            }
         } finally {
             recognizer.close()
         }
+    }.onFailure { error ->
+        if (error is CancellationException) {
+            throw error
+        }
     }
+
 
     private fun punctuationCount(text: String): Int = text.count(::isPunctuation)
 

@@ -3,6 +3,7 @@
 package com.feng.suixinji.ui.editor
 
 import android.graphics.BitmapFactory
+import android.util.Log
 import android.view.MotionEvent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -35,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -95,6 +97,11 @@ import com.feng.suixinji.ink.InkSample
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.net.URL
 import kotlin.math.abs
 import kotlin.math.exp
@@ -540,6 +547,13 @@ data class UnifiedSelection(
     val active get() = elementIds.isNotEmpty()
 }
 
+private const val INK_RECOGNITION_IDLE_MS = 1200L
+
+private data class PendingInkRecognition(
+    val elementId: String,
+    val samples: List<InkSample>
+)
+
 @Composable
 fun UnifiedPageCanvas(
     page: PageV2,
@@ -591,6 +605,25 @@ fun UnifiedPageCanvas(
         penElementsSnapshot = page.elements
     }
     val recognitionScope = rememberCoroutineScope()
+
+    var pendingInkRecognition by remember(page.id) {
+        mutableStateOf<List<PendingInkRecognition>>(emptyList())
+    }
+
+    var inkDebounceJob by remember(page.id) {
+        mutableStateOf<Job?>(null)
+    }
+
+    val inkRecognitionMutex = remember(page.id) {
+        Mutex()
+    }
+
+    DisposableEffect(page.id) {
+        onDispose {
+            inkDebounceJob?.cancel()
+        }
+    }
+
     val density = LocalDensity.current
     val selectionColor = MaterialTheme.colorScheme.primary
     val tablePreviewColor = Color(tableColor)
@@ -709,6 +742,119 @@ fun UnifiedPageCanvas(
     fun add(element: CanvasElement) = onElementsChanged(page.elements + element)
     // 橡皮擦：沿滑动轨迹按橡皮大小采样，命中的未锁定元素一次性移除，
     // 支持点按与连续滑动两种擦除方式。
+    fun queueInkRecognition(
+        elementId: String,
+        samples: List<InkSample>
+    ) {
+        if (samples.size < 2) return
+
+        pendingInkRecognition =
+            pendingInkRecognition + PendingInkRecognition(
+                elementId = elementId,
+                samples = samples
+            )
+
+        // 这里只取消“等待停笔”的计时任务，
+        // 不再取消已经开始执行的 ML Kit 识别。
+        inkDebounceJob?.cancel()
+
+        inkDebounceJob = recognitionScope.launch {
+            delay(INK_RECOGNITION_IDLE_MS)
+
+            val batch = pendingInkRecognition
+            pendingInkRecognition = emptyList()
+
+            if (batch.isNotEmpty()) {
+                // 创建一个独立识别任务。
+                // 后续继续书写只会重置 debounce，不会取消这里。
+                recognitionScope.launch {
+                    // 多批识别串行执行，避免结果同时回写导致互相覆盖。
+                    inkRecognitionMutex.withLock {
+                        val batchElementIds =
+                            batch.mapTo(hashSetOf()) { it.elementId }
+
+                        // 识别结果只保存在这批最后一个笔迹元素中，
+                        // 避免搜索和 RAG 重复索引同一段文字。
+                        val semanticAnchorId =
+                            batch.last().elementId
+
+                        Log.d(
+                            "InkRecognition",
+                            "Recognizing batch: strokeCount=${batch.size}, " +
+                                    "pointCount=${batch.sumOf { it.samples.size }}"
+                        )
+
+                        DeviceInkRecognizer.recognize(
+                            strokes = batch.map { it.samples },
+
+                            // 英文测试使用 en-AU；
+                            // 中文测试使用 zh-Hani-CN。
+                            languageTag = "zh-Hani-CN"
+                        )
+                            .onSuccess { rawText ->
+                                val text = rawText.trim()
+
+                                if (text.isEmpty()) {
+                                    Log.w(
+                                        "InkRecognition",
+                                        "Batch recognition returned empty text"
+                                    )
+                                    return@onSuccess
+                                }
+
+                                // 使用识别完成时最新的页面元素，
+                                // 确保识别过程中新增的笔迹不会丢失。
+                                val updatedElements =
+                                    penElementsSnapshot.map { element ->
+                                        when {
+                                            element !is InkElement ->
+                                                element
+
+                                            element.id == semanticAnchorId ->
+                                                element.copy(
+                                                    recognizedText = text
+                                                )
+
+                                            element.id in batchElementIds ->
+                                                element.copy(
+                                                    recognizedText = ""
+                                                )
+
+                                            else ->
+                                                element
+                                        }
+                                    }
+
+                                penElementsSnapshot = updatedElements
+                                onElementsChanged(updatedElements)
+
+                                Log.d(
+                                    "InkRecognition",
+                                    "Batch recognition succeeded: " +
+                                            "text=[$text], " +
+                                            "strokeCount=${batch.size}"
+                                )
+                            }
+                            .onFailure { error ->
+                                if (error is CancellationException) {
+                                    Log.d(
+                                        "InkRecognition",
+                                        "Recognition cancelled because canvas was closed"
+                                    )
+                                } else {
+                                    Log.e(
+                                        "InkRecognition",
+                                        "Batch recognition failed",
+                                        error
+                                    )
+                                }
+                            }
+                    }
+                }
+            }
+        }
+    }
+
     fun eraseAlong(from: UPoint, to: UPoint) {
         val distance = hypot(to.x - from.x, to.y - from.y)
         val step = (eraserSize / 2f).coerceAtLeast(4f)
@@ -1270,15 +1416,25 @@ fun UnifiedPageCanvas(
                                         strokes = listOf(normalized), color = penColor, strokeWidth = width, opacity = opacity,
                                         brushId = if (tool == EditorTool.Highlighter) LEGACY_HIGHLIGHTER_BRUSH_ID else "legacy"
                                     )
-                                    add(newInk)
-                                    recognitionScope.launch {
-                                        DeviceInkRecognizer.recognize(listOf(points.map { InkSample(it.x, it.y, it.time) }))
-                                            .onSuccess { text ->
-                                                val current = page.elements + newInk
-                                                onElementsChanged(current.map { if (it.id == newInk.id) newInk.copy(recognizedText = text) else it })
+
+                                    val committedElements = penElementsSnapshot + newInk
+
+                                    penElementsSnapshot = committedElements
+                                    onElementsChanged(committedElements)  // 荧光笔不参与语义识别，避免标记线污染搜索和 RAG。
+                                    if (tool == EditorTool.Brush) {
+                                        queueInkRecognition(
+                                            elementId = newInk.id,
+                                            samples = points.map {
+                                                InkSample(
+                                                    x = it.x,
+                                                    y = it.y,
+                                                    timestampMillis = it.time
+                                                )
                                             }
+                                        )
                                     }
                                 }
+
                                 EditorTool.Shape, EditorTool.Tape, EditorTool.Table -> {
                                     val start = gestureStart ?: point
                                     val left = min(start.x, point.x); val top = min(start.y, point.y)
@@ -1399,23 +1555,22 @@ fun UnifiedPageCanvas(
                                 element to captured[index].first
                             }
                             recognitionScope.launch { onElementsChanged(committedElements) }
-                            captured.map { it.second }.zip(newInk).forEach { (result, element) ->
-                                recognitionScope.launch {
-                                    DeviceInkRecognizer.recognize(
-                                        listOf(result.recognitionPoints.map {
-                                            InkSample(it.x, it.y, it.time)
-                                        })
-                                    ).onSuccess { text ->
-                                        val recognizedElements = penElementsSnapshot.map {
-                                            if (it.id == element.id) {
-                                                element.copy(recognizedText = text)
-                                            } else it
+
+                            captured
+                                .map { it.second }
+                                .zip(newInk)
+                                .forEach { (result, element) ->
+                                    queueInkRecognition(
+                                        elementId = element.id,
+                                        samples = result.recognitionPoints.map {
+                                            InkSample(
+                                                x = it.x,
+                                                y = it.y,
+                                                timestampMillis = it.time
+                                            )
                                         }
-                                        penElementsSnapshot = recognizedElements
-                                        onElementsChanged(recognizedElements)
-                                    }
+                                    )
                                 }
-                            }
                         }
                     }
                 )
