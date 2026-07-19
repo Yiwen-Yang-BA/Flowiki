@@ -102,12 +102,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.OutlinedButton
 import com.feng.suixinji.ai.AiCapability
 import com.feng.suixinji.ai.AiEndpointConfig
 import com.feng.suixinji.ai.AiProtocol
 import com.feng.suixinji.ai.ModelProviderSettingsStore
 import com.feng.suixinji.ai.ProviderCatalog
 import com.feng.suixinji.ai.ProviderPreset
+import com.feng.suixinji.ai.ModelAiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -682,6 +684,38 @@ private fun CapabilityEditor(
                     Text("保存此接口")
                 }
             }
+
+            if (capability == AiCapability.EMBEDDING) {
+                OutlinedButton(
+                    onClick = {
+                        saving = true
+                        saveMessage = "正在测试向量接口…"
+
+                        scope.launch {
+                            val result =
+                                ModelAiClient.createEmbedding(
+                                    context = context,
+                                    input = "Flowiki 向量接口测试"
+                                )
+
+                            result.onSuccess { vector ->
+                                saveMessage =
+                                    "连接成功，向量维度：${vector.size}"
+                            }.onFailure { error ->
+                                saveMessage =
+                                    error.message ?: "向量接口测试失败"
+                            }
+
+                            saving = false
+                        }
+                    },
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("测试向量接口")
+                }
+            }
+
             Spacer(Modifier.height(4.dp))
         }
     }
