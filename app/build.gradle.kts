@@ -47,6 +47,10 @@ dependencies {
     // ML Kit 主体分割（DIY 贴纸抠图）。unbundled 版本，模型经 Play services 下发；
     // 设备不可用时代码侧自动回退为原图贴纸。
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    // HMS ML Kit multi-class image segmentation for Huawei sticker cutout. The model artifact
+    // bundles the local 10-category model, so this path does not require AGConnect configuration.
+    implementation("com.huawei.hms:ml-computer-vision-segmentation:3.17.11.301")
+    implementation("com.huawei.hms:ml-computer-vision-image-segmentation-multiclass-model:3.17.11.301")
     // 待办拍照录入：ML Kit 文字识别（中文，含拉丁）本地 OCR，抽取真实计划文字。
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     // GPU 滤镜（DIY 贴纸风格化：卡通/素描/像素着色器）

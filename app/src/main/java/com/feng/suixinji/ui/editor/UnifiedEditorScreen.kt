@@ -582,10 +582,10 @@ fun UnifiedJournalEditorScreen(noteId: String, onClose: () -> Unit) {
         saved = true
     }
 
-    // ---- DIY 抠图贴纸：相册 / 拍照 / 搜图 → ML Kit 主体分割 → 白描边透明贴纸 ----
+    // ---- DIY 抠图贴纸：相册 / 拍照 / 搜图 → Google/HMS 分割 → 白描边透明贴纸 ----
     var diySearchMode by remember { mutableStateOf(false) }
     var diyProcessing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { StickerCutout.warmUp() }
+    LaunchedEffect(Unit) { StickerCutout.warmUp(context) }
     // 按需降采样解码：既避免整张 5000 万像素原图进内存，又保证分割输入足够清晰；
     // 相机 JPEG 常带 EXIF 方向，解码后按需旋转，否则分割输入是横躺的
     fun decodeDiyUri(uri: android.net.Uri): Bitmap? = runCatching {
@@ -630,9 +630,23 @@ fun UnifiedJournalEditorScreen(noteId: String, onClose: () -> Unit) {
                 val cut = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     StickerCutout.cutout(context, source)
                 }
-                val path = cut.getOrNull()
-                val finalPath = path ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    StickerCutout.saveOriginal(context, source)
+                val output = cut.getOrNull()
+                val path = output?.path
+                val finalPath = if (path != null) {
+                    path
+                } else {
+                    val fallback = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        StickerCutout.saveOriginal(context, source)
+                    }
+                    fallback.getOrElse { error ->
+                        android.util.Log.e("StickerCutout", "Unable to save fallback sticker", error)
+                        android.widget.Toast.makeText(
+                            context,
+                            "抠图失败，原图贴纸也无法保存",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        return@launch
+                    }
                 }
                 val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 android.graphics.BitmapFactory.decodeFile(finalPath, bounds)
@@ -651,7 +665,11 @@ fun UnifiedJournalEditorScreen(noteId: String, onClose: () -> Unit) {
                 selection = UnifiedSelection(page.id, setOf(created.id), emptyList(), GesturePhase.SelectionActive)
                 android.widget.Toast.makeText(
                     context,
-                    if (path != null) "已抠出主体并生成贴纸" else "抠图暂不可用，已使用原图生成贴纸",
+                    when (output?.engine) {
+                        StickerCutout.Engine.GOOGLE_ML_KIT -> "已通过 Google ML Kit 抠出主体并生成贴纸"
+                        StickerCutout.Engine.HMS_ML_KIT -> "已通过 HMS ML Kit 抠出主体并生成贴纸"
+                        null -> "抠图不可用，已明确使用原图生成贴纸"
+                    },
                     android.widget.Toast.LENGTH_SHORT
                 ).show()
             } finally {

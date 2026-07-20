@@ -2,66 +2,187 @@ package com.feng.suixinji.ui.editor
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import java.io.File
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
-/**
- * DIY 贴纸抠图：用 ML Kit Subject Segmentation 把照片主体抠出为带透明通道的
- * 贴纸位图。模型经 Play services 下发，设备不支持时调用方回退为原图贴纸。
- */
+/** Builds a transparent DIY sticker with Google ML Kit or the bundled HMS ML Kit model. */
 object StickerCutout {
 
+    private const val LOG_TAG = "StickerCutout"
     private const val MAX_INPUT_SIZE = 1280
 
-    /** 抠出主体、加白描边后保存为 PNG，返回文件绝对路径；失败返回 failure。 */
-    suspend fun cutout(context: Context, source: Bitmap): Result<String> = runCatching {
-        val input = ensureSoftware(downscale(source))
-        val foreground = ensureSoftware(
-            segment(input) ?: error("分割结果为空")
-        )
-        val outlined = withOutline(featherAlpha(trimTransparent(foreground)))
-        saveSticker(context, outlined)
-    }.onFailure {
-        // 失败会静默回退为原图，这里必须留痕，否则“为什么没抠图”无从排查
-        android.util.Log.w("StickerCutout", "主体分割失败，回退原图贴纸", it)
+    enum class Engine {
+        GOOGLE_ML_KIT,
+        HMS_ML_KIT
     }
 
-    /** getPixels/extractAlpha 不支持 HARDWARE 位图，统一转成软件 ARGB_8888。 */
-    private fun ensureSoftware(bitmap: Bitmap): Bitmap =
-        if (bitmap.config != Bitmap.Config.ARGB_8888) {
-            bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: bitmap
-        } else bitmap
-
-    /** 抠图不可用时的回退：直接把原图保存为贴纸素材。 */
-    fun saveOriginal(context: Context, source: Bitmap): String =
-        saveSticker(context, downscale(source))
+    data class Output(val path: String, val engine: Engine)
 
     /**
-     * 预热：用一张小图触发 Play services 分割模块的下载与初始化。
-     * 模块首次下发需要数秒，不预热的话用户第一次抠图必然回退原图。
+     * Tries Google only when Google Play services is usable. If Google is unavailable or its
+     * segmentation fails, the exact same ARGB_8888 bitmap is passed to HMS multi-class IMAGE_SEG.
+     * A failed segmentation never masquerades as success; the caller owns the explicit original
+     * image fallback.
      */
-    suspend fun warmUp() {
-        runCatching {
-            segment(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
-        }.onFailure {
-            android.util.Log.i("StickerCutout", "分割模块预热未完成（可能正在下载）", it)
+    suspend fun cutout(context: Context, source: Bitmap): Result<Output> {
+        val input = try {
+            ensureSoftware(downscale(source))
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Throwable) {
+            return Result.failure(error)
+        }
+
+        var googleFailure: Throwable? = null
+        if (isGoogleSegmentationUsable(context)) {
+            Log.i(LOG_TAG, "Trying Google subject segmentation input=${input.width}x${input.height}")
+            val googleForeground = try {
+                googleSegment(input)?.let(::ensureSoftware)
+                    ?: error("Google subject segmentation returned no foreground bitmap")
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Throwable) {
+                googleFailure = error
+                Log.w(
+                    LOG_TAG,
+                    "Google segmentation failed; trying HMS type=${error.javaClass.simpleName}",
+                    error
+                )
+                null
+            }
+            if (googleForeground != null) {
+                val googleOutput = finalizeForeground(context, googleForeground)
+                    .map { path -> Output(path, Engine.GOOGLE_ML_KIT) }
+                    .onSuccess { Log.i(LOG_TAG, "Sticker cutout succeeded engine=GOOGLE_ML_KIT") }
+                if (googleOutput.isSuccess) return googleOutput
+                googleFailure = googleOutput.exceptionOrNull()
+                Log.w(
+                    LOG_TAG,
+                    "Google foreground was unusable; trying HMS type=" +
+                        googleFailure?.javaClass?.simpleName,
+                    googleFailure
+                )
+            }
+        } else {
+            Log.i(LOG_TAG, "Google segmentation skipped: Google Play services unavailable")
+        }
+
+        Log.i(LOG_TAG, "Trying HMS IMAGE_SEG input=${input.width}x${input.height}")
+        val hmsOutcome = try {
+            HmsStickerSegmenter.segment(context, input)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Throwable) {
+            HmsStickerSegmenter.Outcome.Failure("adapter", error)
+        }
+        if (hmsOutcome is HmsStickerSegmenter.Outcome.Success) {
+            return finalizeForeground(context, hmsOutcome.foreground)
+                .map { path -> Output(path, Engine.HMS_ML_KIT) }
+                .onSuccess {
+                    Log.i(
+                        LOG_TAG,
+                        "Sticker cutout succeeded engine=HMS_ML_KIT " +
+                            "category=${HmsStickerSegmenter.categoryName(hmsOutcome.primaryCategory)}"
+                    )
+                }
+        }
+
+        val hmsFailure = hmsFailure(hmsOutcome)
+        googleFailure?.let(hmsFailure::addSuppressed)
+        Log.w(
+            LOG_TAG,
+            "All segmentation engines failed; caller may explicitly use original image " +
+                "hmsOutcome=${hmsOutcome.javaClass.simpleName}",
+            hmsFailure
+        )
+        return Result.failure(hmsFailure)
+    }
+
+    /** Saves the original bitmap only when the UI has explicitly decided to fall back. */
+    fun saveOriginal(context: Context, source: Bitmap): Result<String> = runCatching {
+        saveSticker(context, downscale(source))
+    }.onFailure { error ->
+        Log.e(LOG_TAG, "Original-image fallback could not be saved", error)
+    }
+
+    /** Avoid touching Google's optional module on devices without usable Google Play services. */
+    suspend fun warmUp(context: Context) {
+        if (!isGoogleSegmentationUsable(context)) {
+            Log.i(LOG_TAG, "Google segmentation warm-up skipped: Google Play services unavailable")
+            return
+        }
+        try {
+            googleSegment(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Throwable) {
+            Log.i(
+                LOG_TAG,
+                "Google segmentation warm-up incomplete type=${error.javaClass.simpleName}",
+                error
+            )
         }
     }
 
-    /**
-     * 裁掉四周的全透明留白：分割输出与原图同尺寸，主体往往只占一小块，
-     * 直接使用会让贴纸的有效分辨率骤降（显示时被整体放大 → 模糊）。
-     */
+    private fun isGoogleSegmentationUsable(context: Context): Boolean = runCatching {
+        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
+            ConnectionResult.SUCCESS
+    }.getOrDefault(false)
+
+    private suspend fun finalizeForeground(context: Context, foreground: Bitmap): Result<String> {
+        return try {
+            requireUsefulForeground(foreground)
+            val outlined = withContext(Dispatchers.Default) {
+                withOutline(featherAlpha(trimTransparent(foreground)))
+            }
+            val path = withContext(Dispatchers.IO) { saveSticker(context, outlined) }
+            Result.success(path)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Throwable) {
+            Log.e(LOG_TAG, "Foreground post-processing failed", error)
+            Result.failure(error)
+        }
+    }
+
+    private fun requireUsefulForeground(source: Bitmap) {
+        val pixels = IntArray(source.width * source.height)
+        source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+        val visible = pixels.count { it ushr 24 > 8 }
+        require(visible > 0) { "Foreground is fully transparent" }
+        require(visible < pixels.size) { "Foreground contains no transparent background" }
+    }
+
+    /** getPixels/extractAlpha do not support hardware bitmaps. */
+    private fun ensureSoftware(bitmap: Bitmap): Bitmap =
+        if (bitmap.config != Bitmap.Config.ARGB_8888) {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                ?: error("Unable to convert bitmap to ARGB_8888")
+        } else {
+            bitmap
+        }
+
     private fun trimTransparent(source: Bitmap): Bitmap {
         val width = source.width
         val height = source.height
         val pixels = IntArray(width * height)
         source.getPixels(pixels, 0, width, 0, 0, width, height)
-        var left = width; var top = height; var right = -1; var bottom = -1
+        var left = width
+        var top = height
+        var right = -1
+        var bottom = -1
         for (y in 0 until height) {
             val rowOffset = y * width
             for (x in 0 until width) {
@@ -73,7 +194,7 @@ object StickerCutout {
                 }
             }
         }
-        if (right < left || bottom < top) return source
+        require(right >= left && bottom >= top) { "Foreground has no visible bounds" }
         val pad = (maxOf(right - left, bottom - top) * 0.02f).toInt().coerceAtLeast(2)
         val cropLeft = (left - pad).coerceAtLeast(0)
         val cropTop = (top - pad).coerceAtLeast(0)
@@ -82,10 +203,6 @@ object StickerCutout {
         return Bitmap.createBitmap(source, cropLeft, cropTop, cropWidth, cropHeight)
     }
 
-    /**
-     * 羽化主体 alpha 边缘：分割掩膜接近二值硬边，直接显示会有明显阶梯锯齿。
-     * 用模糊后的自身剪影做 DST_IN 掩膜，让边缘获得 2~5px 的平滑透明过渡。
-     */
     private fun featherAlpha(source: Bitmap): Bitmap {
         val radius = (maxOf(source.width, source.height) * 0.004f).coerceIn(2f, 5f)
         val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
@@ -94,7 +211,8 @@ object StickerCutout {
         val alpha = source.extractAlpha()
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             maskFilter = android.graphics.BlurMaskFilter(
-                radius, android.graphics.BlurMaskFilter.Blur.NORMAL
+                radius,
+                android.graphics.BlurMaskFilter.Blur.NORMAL
             )
             xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
         }
@@ -103,15 +221,13 @@ object StickerCutout {
         return result
     }
 
-    /**
-     * 贴纸式白描边：把主体轮廓向外扩出一圈实心白边并轻微羽化。
-     * 白边视觉上盖住分割边缘的锯齿，也让贴纸更有“贴纸感”。
-     */
     private fun withOutline(source: Bitmap): Bitmap {
         val stroke = (maxOf(source.width, source.height) * 0.022f).coerceIn(5f, 16f)
         val pad = (stroke * 1.8f).toInt() + 2
         val result = Bitmap.createBitmap(
-            source.width + pad * 2, source.height + pad * 2, Bitmap.Config.ARGB_8888
+            source.width + pad * 2,
+            source.height + pad * 2,
+            Bitmap.Config.ARGB_8888
         )
         val canvas = android.graphics.Canvas(result)
         val alpha = source.extractAlpha()
@@ -119,13 +235,11 @@ object StickerCutout {
             android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG
         ).apply {
             color = android.graphics.Color.WHITE
-            // 轻微羽化描边外缘，弱化残余锯齿
             maskFilter = android.graphics.BlurMaskFilter(
                 (stroke * 0.35f).coerceAtLeast(1.5f),
                 android.graphics.BlurMaskFilter.Blur.NORMAL
             )
         }
-        // 沿 16 个方向偏移绘制 alpha 剪影，叠出一圈实心白色描边
         val directions = 16
         for (index in 0 until directions) {
             val angle = 2.0 * Math.PI * index / directions
@@ -138,7 +252,9 @@ object StickerCutout {
         }
         alpha.recycle()
         canvas.drawBitmap(
-            source, pad.toFloat(), pad.toFloat(),
+            source,
+            pad.toFloat(),
+            pad.toFloat(),
             android.graphics.Paint(
                 android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG
             )
@@ -146,13 +262,18 @@ object StickerCutout {
         return result
     }
 
-    private suspend fun segment(bitmap: Bitmap): Bitmap? =
+    private suspend fun googleSegment(bitmap: Bitmap): Bitmap? =
         suspendCancellableCoroutine { continuation ->
             val segmenter = SubjectSegmentation.getClient(
                 SubjectSegmenterOptions.Builder()
                     .enableForegroundBitmap()
                     .build()
             )
+            val closed = AtomicBoolean(false)
+            fun closeOnce() {
+                if (closed.compareAndSet(false, true)) segmenter.close()
+            }
+            continuation.invokeOnCancellation { closeOnce() }
             segmenter.process(InputImage.fromBitmap(bitmap, 0))
                 .addOnSuccessListener { result ->
                     if (continuation.isActive) continuation.resume(result.foregroundBitmap)
@@ -160,8 +281,29 @@ object StickerCutout {
                 .addOnFailureListener { error ->
                     if (continuation.isActive) continuation.resumeWith(Result.failure(error))
                 }
-                .addOnCompleteListener { segmenter.close() }
+                .addOnCompleteListener { closeOnce() }
         }
+
+    private fun hmsFailure(outcome: HmsStickerSegmenter.Outcome): Throwable = when (outcome) {
+        is HmsStickerSegmenter.Outcome.Success ->
+            IllegalStateException("Unexpected HMS success handling state")
+        is HmsStickerSegmenter.Outcome.Unavailable ->
+            IllegalStateException("HMS unavailable at ${outcome.stage}", outcome.cause)
+        is HmsStickerSegmenter.Outcome.NoSupportedForeground ->
+            IllegalStateException("HMS found no supported foreground category")
+        is HmsStickerSegmenter.Outcome.InvalidMask ->
+            IllegalStateException(
+                "HMS returned an invalid mask: expected=${outcome.expectedLength} " +
+                    "actual=${outcome.actualLength}"
+            )
+        is HmsStickerSegmenter.Outcome.NoBackgroundSeparated ->
+            IllegalStateException(
+                "HMS mask did not separate background: category=" +
+                    HmsStickerSegmenter.categoryName(outcome.primaryCategory)
+            )
+        is HmsStickerSegmenter.Outcome.Failure ->
+            IllegalStateException("HMS failed at ${outcome.stage}", outcome.cause)
+    }
 
     private fun downscale(source: Bitmap): Bitmap {
         val longest = maxOf(source.width, source.height)
@@ -177,9 +319,12 @@ object StickerCutout {
 
     private fun saveSticker(context: Context, bitmap: Bitmap): String {
         val directory = File(context.filesDir, "diy_stickers").apply { mkdirs() }
-        val file = File(directory, "diy-${System.currentTimeMillis()}.png")
+        check(directory.isDirectory) { "Unable to create DIY sticker directory" }
+        val file = File(directory, "diy-${UUID.randomUUID()}.png")
         file.outputStream().use { output ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                "Unable to encode DIY sticker PNG"
+            }
         }
         return file.absolutePath
     }
